@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal Display</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;700&family=Share+Tech:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Hide scrollbars for all elements */
+        *::-webkit-scrollbar {
+            width: 0px;
+            height: 0px;
+            background: transparent;
+        }
+        * {
+            /* Keep -ms-overflow-style for IE/Edge. Removed 'scrollbar-width' (Firefox-only) to avoid lint warnings.
+               WebKit rules above cover Chrome/Safari; Firefox will still have no visible scrollbar when supported. */
+            -ms-overflow-style: none; /* IE and Edge */
+        }
+        .terminal-window,
+        .ascii-art {
+            -ms-overflow-style: none;
+            /* 'scrollbar-width' removed for compatibility/linting; WebKit hiding remains above */
+        }
+        .terminal-window::-webkit-scrollbar,
+        .ascii-art::-webkit-scrollbar {
+            display: none;
+        }
+        
+        body {
+            background: #1a1a1a;
+            color: #ff9500;
+            font-family: 'Share Tech', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+            overflow: auto;
+            height: 100vh;
+        }
+        
+        .terminal-window {
+            background: #2d2d2d;
+            border-radius: 8px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            margin: 20px;
+            height: calc(100vh - 40px);
+            position: relative;
+            width: 1200px;
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+        }
+        
+        .title-bar {
+            background: #333;
+            border-radius: 8px 8px 0 0;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .window-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .control {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .close { background: #ff5f57; }
+        .minimize { background: #ffbd2e; }
+        .maximize { background: #28ca42; }
+        
+        .title {
+            color: #ccc;
+            font-size: 12px;
+            font-family: 'Source Code Pro', monospace;
+        }
+        
+        .terminal-content {
+            padding: 30px;
+            background: #1e1e1e;
+            min-height: calc(100% - 60px);
+            border-radius: 0 0 8px 8px;
+            position: relative;
+        }
+        
+        .terminal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 149, 0, 0.03) 0px,
+                    rgba(255, 149, 0, 0.03) 1px,
+                    transparent 1px,
+                    transparent 3px
+                );
+            pointer-events: none;
+        }
+        
+        .system-info {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+        }
+        
+        .ascii-art {
+            flex-shrink: 0;
+            transform: scaleX(1);
+            overflow-x: auto; /* allow long ASCII art to scroll horizontally on small screens */
+        }
+
+        /* Standardized styling for ASCII <pre> blocks */
+        .ascii-pre {
+            color: #ff9500;
+            font-family: monospace;
+            font-size: clamp(6px, 1.2vw, 14px);
+            line-height: 1;
+            margin: 0;
+            white-space: pre;
+            display: block;
+            overflow: visible;
+        }
+
+        .content-spacer { margin-top: 40px; }
+        .ascii-footer { margin: 24px auto 0; max-width: 700px; }
+        
+        .ascii-block {
+            display: inline-block;
+            background: #ff9500;
+            width: 12px;
+            height: 20px;
+            margin: 1px;
+        }
+        
+        .info-section {
+            flex: 1;
+            padding-left: 20px;
+        }
+        
+        .hostname {
+            color: #ff9500;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 5px;
+            font-family: 'Source Code Pro', monospace;
+        }
+        
+        .separator {
+            color: #ff9500;
+            margin-bottom: 15px;
+        }
+        
+        .info-line {
+            margin: 4px 0;
+            display: flex;
+        }
+        
+        .info-label {
+            color: #ff9500;
+            font-weight: bold;
+            min-width: 120px;
+        }
+        
+        .info-value {
+            color: #ffb366;
+        }
+        
+        .prompt {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            color: #ff9500;
+        }
+        
+        .cursor {
+            background: #ff9500;
+            font-family: 'Source Code Pro', monospace;
+            animation: blink 1s infinite;
+        }
+        
+        .paragraph-content {
+            color: #ffb366;
+            line-height: 1.6;
+            max-width: 700px;
+            margin-top: 10px;
+            text-align: justify;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        .status-green { color: #3cff3c; font-weight: bold; }
+        .status-red { color: #ff3c3c; font-weight: bold; }
+
+        /* Responsive Design for Mobile */
+        @media (max-width: 900px) {
+            .terminal-window {
+                width: 100vw;
+                min-width: 0;
+                margin: 0;
+                height: auto;
+                border-radius: 0;
+            }
+            .terminal-content {
+                padding: 10px;
+            }
+            .system-info {
+                flex-direction: column;
+                gap: 16px;
+            }
+            .info-section {
+                padding-left: 0;
+            }
+            .ascii-art {
+                margin: 0 auto;
+                max-width: 100vw;
+                overflow-x: auto;
+            }
+            .paragraph-content {
+                max-width: 100vw;
+                font-size: 15px;
+            }
+            .prompt {
+                position: static;
+                margin-top: 20px;
+                left: 0;
+                bottom: 0;
+            }
+        }
+
+        @media (max-width: 500px) {
+            body {
+                font-size: 12px;
+            }
+            .hostname {
+                font-size: 15px;
+            }
+            .terminal-window {
+                width: 100vw;
+                min-width: 0;
+                margin: 0;
+                border-radius: 0;
+            }
+            .terminal-content {
+                padding: 4px;
+            }
+            .paragraph-content {
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal-window">
+        <div class="title-bar">
+            <span class="title">RustyWrangler@CORE: ~</span>
+            <div class="window-controls">
+                <div class="control minimize"></div>
+                <div class="control maximize"></div>
+                <div class="control close"></div>
+            </div>
+        </div>
+        
+        <div class="terminal-content">
+            <div class="system-info">
+                <div class="ascii-art">
+                    <pre class="ascii-pre">
+---------------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------
+-----------------*+---------------------------------------------------------------------------+.---------------------
+-----------------*+----------------------------------------------------------------------------.+--------------------
+------------------*.+------------------------------------------------------------------------+..+--------------------
+------------------*--+-----------------------------------------------------------------------*..+--------------------
+------------------*-.+-----------------------------------------------------------------------*..+--------------------
+------------------*-.+-----------------------------------------------------------------------* .---------------------
+------------------*-.------------------------------------------------------------------------+ .---------------------
+------------------*..-------------------------------------------------------------------------  .+-------------------
+-----------------+*. -+-----------------------------------------------------------------------  .+-------------------
+-----------------++  .------------------------------------------------------------------------  .--------------------
+-----------------*-  .------------------------------------------------------------------------   .+------------------
+-----------------*.  .----+-+++++++++++++++++++++++++-----------------------------------------   .+------------------
+----------------+*.  .-+++++++++++++++++++++++++++++++++++++++--------------------------------   .+------------------
+----------------++   .-+++++++++++++++++++++++++++++++++++++++++++----------------------------   .-------------------
+----------------*-   .-+++++---+++++++++++++++++++++++++++++++++++++++----------------------+-    .------------------
+----------------*-    -++++++++--++++++++++++++++++++++++++++++++++++++---------------------+-    .+-----------------
+----------------*.   .-++++++++++++++++++++++++++++++++++++++++++++++++---------------------+.    .------------------
+----------------*.    -+++++++++++++++++++++++++++++**+++++++++++++++++++-------------------+.    .+-----------------
+-------------+--+.   ..++++++++++++++++++++++++++++***+-----...--++++++++++++--------------++.    .------------------
+-----------++++-+.   ..+++++++++++++++++++++++++++****-..........-+++++++++++++-++--------+*-.    .------------------
+--------+++++++++.   . -+++++++++++++++++++++++++**+**-.     .....-++++++++++++++++++++++-++.     .+-----------------
+------+++++++++++-    ..+++++++++++++++++++++++++*****.      .--...++++++++++++++++++++++++..     -+-----------------
+--+++++++++++++++-    ..-+++++++++++++++++++++++*****-        .-...-+++++++++++++++++++++---      -++++--------------
++++++++++++++++++-     ..-++++++++++++++++++++++****+.         --.-.+++++++++++++++++++*--..     .+++++++------------
+++++++++++++++++++     ...-++++++++++++++++++++*****.          .--.--+++++++++++++++++*--..      -++++++++++---------
+++++++++++++++++++-     ..--+++++++++++++++++++****.            .--.-+++++++++++++*+++----      .++++++++++++--------
++++++++++++++++++++     ....--++++++++++++++++****-              .-+--++++*++*++*+*-----..      -++++++++++++++------
++++++++++++++++++++-     .....--++*+*+++++*+++***-                .-+++--++--+--+--.-.-..      .+++++++++++++++++----
+++++++++++++++++++++      .....---+-+-++++*-+***-.                 ..--..--.-+--.--.-..    .  .++++++++++++++++++++++
+++++++++++++++++++++-      ......---------- .++-.                   ...  .-..-...--..    .--..+++++++++++++++++++++++
++++++++++++++++++++++.      ....--.-.--..--  --.                     ..  .-.........    .--..++++++++++++++++++++++++
+++++++++++++++++++++++. --.   .....-.....-.  ......             .-.       ... .. .     .-..  ++++++++++++++++++++++++
++++++++++++++++++++++++.-+*-    . .. .....   .. .++.            -.-       ...         --.    ++++++++++++++++++++++++
+++++++++++++++++++++++++ .-*-     .  . . .   .  -.-              .-                  -..    .+++++++++++++++++++++++-
+-+++++++++++++++++++++++   .+-.                  .                                  -.      ++++++++++++++++++++++++-
+.+++++++++++++++++++++++.    --.                   ...              .             .-.      .++++++++++++++++++++++++.
+ ++++++++++++++++++++++++     .--            ...                               ..+-        +++++++++++++++++++++++++.
+ -+++++++++++++++++++++++. .   ..--..            .....................       ..-+.     .. .++++++++++++++++++++++++- 
+ .++++++++++++++++++++++++ ...   .-+-...  ...------------....................-+-       .  +++++++++++++++++++++++++. 
+  ++++++++++++++++++++++++- ..     .++-------------------------------------++-.          ++++++++++++++++++++++++++. 
+  -++++++++++++++++++++++++- ..      .-+--+++++++++---------------------+++-.           -++++++++++++++++++++++++++  
+  .+++++++++++++++++++++++++. .         -+++---++++++++--------------+++-.             -++++++++++++++++++++++++++-  
+   ++++++++++++++++++++++++++.             .-++++------+++------+++++-.               -+++++++++++++++++++++++++++-  
+   -++++++++++++++++++++++++++.                .---+++++++++++++-..                  +++++++++++++++++++++++++++++-  
+   .+++++++++++++++++++++++++++-                                                   .++++++++++++++++++++++++++++++.  
+    ++++++++++++++++++++*+*++**++.          .                                       -+++++++++++++++++++++++++++++   
+    -++++++++*******************-           +  .                        .             .+++********+++++++++++++++-   
+     ++++*********************+                .                   ...                  .+**+---++****+++++++++++.   
+     .+******************++--                  ..                 ...                    .... ....---++++++++++*+    
+      -***************++-...                   .+-.              ..++.                .-.-    .......-.++++++**+.    
+       -************-+-....   .                .+*-.            ..+*+.             .-+++         ... .-++****+--.    
+        .+*******+*+.-.....      ...      ..    -++.             .--.     +.    .-++++*.          ..  ..-----...     
+         ..--++++-+. .....        ..++.. -+-     ..                       ++--++++++++*                ........      
+            ........ ....           -+*+++*+.                           . +++++++++++++                      .       
+.                    .               -**++*-.       ..        .           ++++++++++++.                              
++                    ..    .         .*****. .     ..-.       .        .  -+++++++++++                               
++-                    .    .         .*****. ..   --..-.    ..  ..        .+++++++++++            .                 .
++*-                   . ..            +****      +++  -.    ..  ...        +++++++++++            .                .+
+***-                                  +***+     -+-.  -.......   ..        +++++++++++                            .++
+****-                                 -***+     .+-...-........            -+++++++++-                           .+++
+*****+.                               .***+     .--+-..-........-           .++++++++-                         .+++++
+******+-.                              ++*+-    ..-*+.--....-...-.           .+++++++-                       -+++++++
+****++**+-.                          .-+++++.  .. +*+.--....-....             -++++*++.               ..---++++++++++
+++++++++++++++-------                .+++++++  .. -+-.........--.             .+-+-..--              .+++++++++++++++
++++++++++++++++++++++.               .++++++.   . -. .-........                ....  ..              .+++++++++++++++
++++++++++++++++++++++-               -++++-     ..+   .......                  .   .                 .+++++++++++++++
++++++++++++++++++++++-               +++++      ..+.             .               .    .              .-++++++++++++++
++++++++++++++++++++++..              ++++-      ..*-             .               .                   -+++++++++++++++
+++++++++++++++++++++++-          .. -++++.       .*. .                            .    ......        ++++++++++++++++
++++++++++++++++++++++++.     .--.+++++++-         -.                              ..      .-.--..-...++++++++++++++++
++++++++++++++++++++++++-.+++++++++*+*++- .                                              .    .+++++++++++++++++++++++
++++++++++++++++++++++++++++++++++-..+*+             .                                   .  .. -..-+++++++++++++++++++
+***************************++-.      +. ..          .          .                       ...++.     .-+++++++++++++++++
+************************+-..         -  -.           -        ..                        .--         .--**++++++++++++
+***********************-.               -.           -.       .                                       .-**+++++++++++
+**********************+.  ..            -.                                                            . -+**+++++++++
++++++++++++++++++++***.  ..             --                                                               .+**++++++++
+++++++++++++++++++***+- ..          .  ..-.                                                          ......-**+++++++
++++++++++++++++++******+.          ..  ..- ..                                                      .----....-+*++++++
+++++++++++++++++*********+.            . -  ..                                                  ..--------...-+*+++++
++++++++++++++++*********+..        .   ....  ..                                                ----------------+*++++
+*+++++++++++++*********- .-.       .    - -  ..                                               . .---------------+*+++
+**********************. ----        .   . -.  ..                                 .           .--  ---------------+*++
+********************+  -----.  .+-  .  ....-   ..                .              ..-         .----. -------++---+--+*+
+*******************+ .-----.. -**-...  . ..-         ..        ..            ------.        .-----. -----++++---+-+**
+******************+  .----... ****++-.   ..+.                 .             --------        ..-----. .--+++++++---++*
+*****************+    ----.  +****+++.   ..--                .             ---------         ..----   .-++++++++---..
+***********+*****      --.   ****++++.. . ..-.             ..             .---------          .---     .+++++++++... 
+**********+*****.      ..   +****++++-  . ..-.            ..              ---------+           .-.      .++++++++++++
+***************.            *****++++-.     .-.                          .---------+                     .++++++++-++
+**************+            -*****+++++.      -.           .             .-----------.                     .+*****++++
+*********+****             ******+++++..     .-.         .              -----------+.                      .*****++++
+*********+***-            -******+++++-.      ..  ...  ..              .-----------+-                       .****+++-
+*************             *******+++++-        ..... ..               .----------+-+-                        -**+++--
+************-            .*******++++++..       ..                    ---------+++++-                         ++++---
+************             +*******++++++..        .                   .---+++++++++++-                          ------
+***********+       .     +*******++++++-                            .---+-+++++++++-                            --...
+***********.     .++-     *******+++++++ .                          ----++++++++-.                    .--       .-...
+***********     .+++-.     +*****+++++++.                          ----++++++-.                      .----.      ....
+**********+     ++++-..     .-***+++++++.                         ----++++-.                        ..------      ...
+**********.    ++++-.       ....++++++++.                        .-----..                             .---++-      ..
+**********.- ..*+++-.        ..    ..--                          ..                .                   .--+++.     ..
+***********+*.+*++-.         -.                                                  .++.                  .--++++      .
+**********++*-*+++-.        -*--.                                           .  .-++++                   .--+++- .   -
+*********+ *.**++-.         +**-+-.       .                                  .-++.++-                    .-++++     .
+*********.*+-*++-.          *+**---.    .-+.                              .-+++++-++                     .--+++-     
+********+-*.**+--.          +*****+- .-++++-                         ..--+++++++++*.                      .---++.    
+********.+***+-..           -*******.-**++++-             .         +++++++++++++*-                        ..--++--..
++++*****.***--...           .*******--***++++.           .       . -++++++++++++++                         ...---++++
+++++++*-.**+....             *******-.***++++-          .       ...+++++++++++*++.                .         ....----+
+++++++*. *+-...              -******+.**++++++-        .       .. -+++++++++***-.                .-           ...-..-
++++++++  +-....              -+******.+-+++++++.               ...++++++*+****+..                -..           .....-
++++++++  ....                .+******--.++++++++               ..-+++++*******-.                -..+             ....
+++++++.   ..                . -******--+++++++++.            ....+++++*******+..               -. -++             ...
+++++++- ...                .- .+*+..---+++++++++..          ..-....   .-+++*+..                  .+++.               
++++++++..                 .-+ .--      .-+++++++.          ...           -++-.                   -++++               
+++++++.-                  -++  .           .-+++...      .                .-.                   .+++++-              
++++++...                 .+++. .               . .                                              -++++++-             
+++++. .  .              .++++-                                   ..                            .++++++++.            
+-+++..                 .++++++          .                      .-+-                           .++++++++++.           
+--++-   .             .+++++++.         *+                    .-+-..                          -+++++++++++.          
+-+-.                .-++++++++-         **-..              ..---+..                          .++++++++++++++.        
+--                   ++++++++++.        **++--..          -...-+-..                          -++++++++++++++++- .    
+
+
+                    </pre>
+                </div>
+                
+                <div class="info-section">
+                    <div class="hostname">Digital Entry Log: 001 <br>Arcane Date Stamp: Sep 20, 2025 // The Free City of Greyhawk <br>Authorization: Wrangler-R</div>
+                    <div class="separator">--------------------------------------------------------------------------------------------------------</div>
+                    
+                    <div class="paragraph-content">
+                        > Initializing Wrangler-OS … <span class="status-green">[OK]</span><br>
+                        > Deploying Mini-Cow Drone Subroutines … <span class="status-green">[STANDBY]</span><br>
+                        > Opening Trail Log … <span class="status-green">[BEGIN ENTRY]</span><br><br><br>
+                        
+                        Short fella shoved a locket in my hand today. Didn’t say much, just did a lil song n' dance n' pointed at a spot on the city map like he was givin’ me my next trail to ride. Figured it was work worth takin’, so I dusted off the boots and made my way in.
+                        <br><br>
+                        City felt ready to snap in two soon as I rolled up. Political gangs hollerin’ at each other in the streets, watch lookin’ like they’d rather be anywhere else. Big city tension.
+                        <br><br>
+                        Met with some higher-up from somethin’ called the Watchful Eye. Real serious type. Said I’d been recruited to help clean up their cold cases. Guess that locket was my sign-on bonus. He sent word through the messengers to round up others for the job.
+                        <br><br>
+                        Didn’t take long before the room filled.
+                        <br><br>
+                        Two goliaths walked in first. Temperance looked like he’d been baptized in vinegar, all frowns and sermons. Ryu Namida had more of that big-city reporter look, like a man who writes headlines for breakfast. Then there were two elves—Elim Emarro, half faith, half steel, and Fiaden, paladin straight-backed as a fencepost in the wind.
+                        <br><br>
+                        Short druid followed, called himself Moss Moss Leaf Leaf. Said it with a straight face too. Then came Upsera Fedexian, water genasi, mail courier so famous she could probably deliver a letter through a hurricane. Tiefling monk Sora showed up next, coiled like a rattler ready to spring. Finally Selara Norvain, wizard dressed like royalty, robes all pressed and glitterin’ with ego.
+                        <br><br>
+                        Strange posse. Could work.
+                        <br><br>
+                        First job hit the table soon as intros ended: a rug factory owner named Nadeer claimed all his fancy rugs got stolen right out from under his guards. Wanted us to talk to him, get clues.
+                        <br><br>
+                        On the way, we passed half the city arguin’ politics. One party’s candidate was a goat named Hector. Assistant swore he was cursed, but Moss didn’t buy it. Walked right up to that goat for answers. Goat didn’t care. Barely blinked.
+                        <br><br>
+                        Elim slapped cuffs on it. Ryu ran for help. Beholderman showed up like a dropped anvil and tackled the goat flat! Crowd went wild! Accusations of political violence filled the air. Someone swung too hard, someone hit the dirt for good. Sora vanished with the body before the guard arrived.
+                        <br><br>
+                        We smooth-talked our way out of arrests and finally made it to Nadeer.
+                        <br><br>
+                        Man said he’d fired his whole security crew, gave us their names. Selara asked about his rugs. He boasted about mountain goats, rare sea dyes, best work this side of the world. Elim showed him hair from that political goat. Nadeer spat on it, said it was garbage quality. Might be truth, man had pride in his craft.
+                        <br><br>
+                        Trail led to one guard, a mage. House locked up tight. Me, Beholderman, and Sora hit the back door. My little cow drones lit the place. Empty house. Hole in the floor. Warehouse address left behind like a trail of breadcrumbs.
+                        <br><br>
+                        Warehouse full of workers cuttin’ rugs to pieces, strippin’ ‘em for resale. We split front and back. Me and the backdoor crew hit first. Fight broke out. Guns, spells, chaos.
+                        <br><br>
+                        We won the scrap, got the rugs back, but in all that ruckus the mage himself slipped out like a coyote in the dark. Rugs returned, sure but the real prize got away clean.
+                        <br><br>
+
+                        > Saving Log Entry … <span class="status-red">[COMPLETE]</span><br>
+
+                        > Reving Up Side Quest Entry! … <span class="status-green">[COMPLETE]</span><br><br><br>
+
+                        Had bills needin’ payin’ so I took on work from the Watchful Eye. Easy missions, they said. First week, shipment of jewels gone missin’. Slipped right through my gears like water through a busted sieve. Figured it was bad luck, so I saddled up again the next week for another run—same story, different cargo. Criminals vanished like smoke in the wind.
+                        <br><br>
+                        Third week rolled around, job came in ‘bout exotic spices gettin’ lifted. Thought maybe third time’d be the charm. Nope. Felt like I was wranglin’ ghosts instead of thieves. Ain’t been my finest stretch of weeks, that’s for sure.
+                        <br><br>
+                        But there was talk hummin’ through the streets, somethin’ ‘bout Murlynd—hero god of magic and tech, fella with one boot in wizardry and the other in ironwork. Sounded like my kinda legend.
+                        <br><br>
+                        Tracked down a shrine bearin’ his six-pointed star. Inside, marble statue stood proud, Murlynd himself carved in stone, hog legs at his side. Six-shot wands breathin’ fire and thunder, or so the stories say. Armor-piercin’, spell-slingin’, half holy, half heresy dependin’ on who you ask.
+                        <br><br>
+                        Somethin’ stirred in my gears starin’ at that statue. Not the guns themselves—nah, too many folks already fussin’ with the ordinary kind. It was the notion of it. Craftin’ somethin’ that could shift, change, solve problems no spell nor sword alone could fix. Maybe Murlynd knew somethin’ the rest of us didn’t. Maybe there’s a path there worth walkin’.
+                        <br><br>
+
+                        > Saving Side Quest Entry … <span class="status-red">[COMPLETE]</span><br>
+                        > Powering Down Arcane Core … <span class="status-red">[OFFLINE]</span><br>
+                        > Wrangler-OS Session Terminated … <span class="status-red">[SAFE TRAILS]</span><br>
+<<<<<<< HEAD
+                    <div class="ascii-art" style="margin:24px auto 0; max-width:700px;">
+                        <pre style="color: #ff9500; font-family:monospace; font-size: 5px; line-height: 1; margin: 20; white-space: pre;">
+=======
+                        <div class="content-spacer">
+                            <!-- Shop Menu Block: Store inventory table -->
+                            
+                            <!-- Shop Menu Footer: Store info and offers -->
+                            <div class="shop-footer">
+                                > Rusty's Discount: 25% off all retail prices | Custom orders available<br>
+                                > Master craftsman on-site | Repairs accepted | Quality guaranteed
+                            </div>
+                        </div>
+                    <!-- Bottom ASCII Art Block: Decorative footer image -->
+                    <div class="ascii-art ascii-footer">
+                        <pre class="ascii-pre">
+>>>>>>> 2d09f614133f8b4ac0705c9788a9b540fa92f791
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                       -.                                                          .-                                
+                                     .*-                                                            .*.                              
+                                    -*-                                                              -*+                             
+                                  .**+                                                                +**.                           
+                                 +***.                                                                 ***+                          
+                               .****-                                                                  -****.                        
+                              .*****                                                                    *****-                       
+                             .*****-                                                                    -*****-                      
+                            .******                                                                      ******.                     
+                            ******+                                                                      -******                     
+                           -******.                                                                      .******+                    
+                           *******                                                                        *******                     
+                          -******+                                                                        +******-                    
+                          *******-                                                                        -*******                    
+                         .*******.                                                                        .*******.                   
+                         -*******.                                                                        .*******-                   
+                         +*******.                                                                        .*******+                   
+                         +*******-                                                                        -********                   
+                         *********                                                                        *********                   
+                         *********+                                                                      -*********                   
+                         +*********+                                                                    +**********                   
+                         +***********+-.                                                            .-+***********+                   
+                         -****************+.                                                    .-+***************+                   
+                         .********************-.                                            .-+*******************.                   
+                          ************************+.                                    .+************************                    
+                          +*********++****************+-.                          .-+****************++*********+                    
+                          .**********-..-+*****************.                    .*****************+-. .**********.                    
+                           +**********+    .-**************.   -+++-    -+-+-   .**************-.    +**********+                     
+                            ************+      .-**********    *****+  -*****    **********+.      -************                      
+                            .*************+.       .+******   .******--******.   +*****+.       .+*************.                      
+                             -***************+.        -+*-   -**************-   -*+-        .+***************-                       
+                              -******************-.           +***************           .-******************-                        
+                               -*********************-.       ****************       .-*********************-                         
+                                .+**********************+.    ****************.   .+***********************.                          
+                                  .+*********************+   .****************-   -*********************+.                            
+                                    .-+******************.   +****************+   .******************+-.                              
+                                         .-**************    ******************    **************+-.                                  
+                                             .-+*********    ******************.   **********-.                                       
+                                                ********+   .******************.   +********.                                         
+                                          .--++*********-    +*****************    .*********++--.                                    
+                                     .-+****************      +**************+      ****************+-.                               
+                                  .+********************-      -************-      -********************+.                            
+                                -************************+      .**********.      -************************-                          
+                             .+***************************+      .********.      +***************************+.                       
+                             *******************************       ******.     .*******************************.                      
+                             .+***************-**************.     -****+     .**************-****************.                       
+                               .+**********+.  ***************.    .****-    .***************  .+***********-                         
+                                 .+*******.    -****-+*********-    ****    -*********+-****+    .********.                           
+                                   .-*****+    .****+ -*********.   ****   .*********- +****.    +*****-.                             
+                                       -+**-    *****  .********-   +**+   -********.  *****    -**+-                                 
+                                                +****    +******+   -**-   +******+    *****                                          
+                                                -****.    -******   .**.   ******-    .****-                                          
+                                                .****+     .*****    **    *****-     +****.                                          
+                                                 *****      *****.   **    *****      *****                                           
+                                                 +****-     +****.   -+   .*****     .*****                                           
+                                                 -******.   -****-   ..   -****-   .+*****-                                           
+                                                 .*******+. .****+        +****.  +*******.                                           
+                                                  *********+.*****        *****.+*********                                            
+                                                  +***************        ***************+                                            
+                                                  -***************.       ***************-                                            
+                                                   ***************.      .***************                                             
+                                                   ***************-      -***************                                             
+                                                    **************+      -**************                                              
+                                                     +*************      +************+                                               
+                                                      -************      ************-                                                
+                                                       .***********      ***********.                                                 
+                                                        .**********.    .**********.                                                  
+                                                         -*********-    .*********-                                                   
+                                                         -*********+    -*********-                                                   
+                                                         -**********    +*********-                                                   
+                                                         -****-.****    ****.-****-                                                   
+                                                         -****-  -**    **-  .****-                                                   
+                                                         -****-   .*.  .+.   -****-                                                   
+                                                         -****-              -****-                                                   
+                                                         -*****              *****-                                                   
+                                                         -*****+            +*****-                                                   
+                                                          +*****+          -******                                                    
+                                                           +*****-        -*****+                                                     
+                                                            +*****-      .*****+                                                      
+                                                             +*****++++++*****+                                                       
+                                                              ****************                                                        
+                                                              .**************.                                                        
+                                                               +************+                                                         
+                                                                ************.                                                         
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+
+                        </pre>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="prompt">
+                [RustyWrangler@CORE ~]$ <span class="cursor">&nbsp;</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

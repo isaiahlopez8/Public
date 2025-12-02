@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal Display</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;700&family=Share+Tech:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #1a1a1a;
+            color: #ff9500;
+            font-family: 'Share Tech', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+            overflow: auto;
+            height: 100vh;
+        }
+        
+        .terminal-window {
+            background: #2d2d2d;
+            border-radius: 8px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            margin: 20px;
+            height: calc(100vh - 40px);
+            position: relative;
+            width: 1200px;
+            max-width: 100%;
+            min-width: 0;
+        }
+        
+        .title-bar {
+            background: #333;
+            border-radius: 8px 8px 0 0;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .window-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .control {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .close { background: #ff5f57; }
+        .minimize { background: #ffbd2e; }
+        .maximize { background: #28ca42; }
+        
+        .title {
+            color: #ccc;
+            font-size: 12px;
+            font-family: 'Source Code Pro', monospace;
+        }
+        
+        .terminal-content {
+            padding: 30px;
+            background: #1e1e1e;
+            min-height: calc(100% - 60px);
+            border-radius: 0 0 8px 8px;
+            position: relative;
+        }
+        
+        .terminal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 149, 0, 0.03) 0px,
+                    rgba(255, 149, 0, 0.03) 1px,
+                    transparent 1px,
+                    transparent 3px
+                );
+            pointer-events: none;
+        }
+        
+        .system-info {
+            display: flex;
+            gap: 40px;
+            align-items: flex-start;
+        }
+        
+        .shoplogo {
+            flex-shrink: 0;
+            margin: 0;
+            max-width: 30%;
+            min-width: 140px;
+            overflow: hidden;
+        }
+
+        .shoplogo-art {
+            color: #ff9500;
+            font-family: monospace;
+            font-size: 8px;
+            line-height: 1;
+            margin: 0;
+            white-space: pre;
+        }
+        .shoplogo-pre {
+            color: #ff9500;
+            font-family: monospace;
+            font-size: clamp(5px, 2.2vw, 7px);
+            line-height: 1;
+            margin: 0;
+            white-space: pre;
+            display: block;
+            width: 100%;
+        }
+        
+        .shop-items {
+            flex: 1;
+            padding-left: 20px;
+            min-width: 0;
+        }
+        
+        .ascii-art {
+            flex-shrink: 0;
+            transform: scaleX(1);
+        }
+        
+        .ascii-block {
+            display: inline-block;
+            background: #ff9500;
+            width: 12px;
+            height: 20px;
+            margin: 1px;
+        }
+        
+        .info-section {
+            flex: 1;
+            padding-left: 20px;
+        }
+        
+        .hostname {
+            color: #ff9500;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 5px;
+            font-family: 'Source Code Pro', monospace;
+        }
+        
+        .separator {
+            color: #ff9500;
+            margin-bottom: 15px;
+        }
+        
+        .info-line {
+            margin: 4px 0;
+            display: flex;
+        }
+        
+        .info-label {
+            color: #ff9500;
+            font-weight: bold;
+            min-width: 120px;
+        }
+        
+        .info-value {
+            color: #ffb366;
+        }
+        
+        .prompt {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            color: #ff9500;
+        }
+        
+        .cursor {
+            background: #ff9500;
+            font-family: 'Source Code Pro', monospace;
+            animation: blink 1s infinite;
+        }
+        
+        .paragraph-content {
+            color: #ffb366;
+            line-height: 1.6;
+            max-width: 700px;
+            margin-top: 10px;
+            text-align: justify;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        .status-green { color: #3cff3c; font-weight: bold; }
+        .status-red { color: #ff3c3c; font-weight: bold; }
+
+    /* Utility & layout classes to replace inline styles */
+    .system-info { display: flex; align-items: flex-start; gap: 40px; }
+    /* Keep .shoplogo width as defined earlier; the pre is defined above; no duplicate needed */
+    .shop-items { flex: 1; padding-left: 20px; min-width: 0; }
+    .section-title { font-size: 16px; }
+    .shop-list { color: #ffb366; font-size: 14px; font-family: 'Source Code Pro', monospace; margin-top: 8px; }
+    .inventory-wrapper { margin-top: 40px; }
+    /* Inventory box: allow scrolling if the ASCII table is wider than the area */
+    .inventory-pre { color: #ff9500; font-family: 'Source Code Pro', monospace; font-size: 12px; line-height: 1.4; margin: 20px 0; overflow-x: auto; overflow-y: auto; }
+    .discount-note { color: #ffb366; margin-top: 10px; font-size: 12px; }
+
+    /* Small-screen adjustments */
+    @media (max-width: 900px) {
+        .shoplogo { max-width: 100%; min-width: 0; overflow: hidden; }
+        .shoplogo-pre { font-size: clamp(5px, 6vw, 9px); }
+        .shop-items { padding-left: 0; }
+    }
+    </style>
+</head>
+<body>
+    <!-- Terminal Window: Main container for the terminal UI -->
+    <div class="terminal-window">
+        <!-- Title Bar: Contains terminal title and window controls -->
+        <div class="title-bar">
+            <span class="title">RustyWrangler@CORE: ~</span>
+            <div class="window-controls">
+                <div class="control minimize"></div>
+                <div class="control maximize"></div>
+                <div class="control close"></div>
+            </div>
+        </div>
+        <!-- Terminal Content: Main area for logs, info, and ASCII art -->
+        <div class="terminal-content">
+            <div class="system-info">
+                <!-- Shop Logo: Left side -->
+                <div class="shoplogo">
+                    <pre class="shoplogo-pre">
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                                                                                                                     
+                                       -.                                                          .-                                
+                                     .*-                                                            .*.                              
+                                    -*-                                                              -*+                             
+                                  .**+                                                                +**.                           
+                                 +***.                                                                 ***+                          
+                               .****-                                                                  -****.                        
+                              .*****                                                                    *****-                       
+                             .*****-                                                                    -*****-                      
+                            .******                                                                      ******.                     
+                            ******+                                                                      -******                     
+                           -******.                                                                      .******+                    
+                           *******                                                                        *******                     
+                          -******+                                                                        +******-                    
+                          *******-                                                                        -*******                    
+                         .*******.                                                                        .*******.                   
+                         -*******.                                                                        .*******-                   
+                         +*******.                                                                        .*******+                   
+                         +*******-                                                                        -********                   
+                         *********                                                                        *********                   
+                         *********+                                                                      -*********                   
+                         +*********+                                                                    +**********                   
+                         +***********+-.                                                            .-+***********+                   
+                         -****************+.                                                    .-+***************+                   
+                         .********************-.                                            .-+*******************.                   
+                          ************************+.                                    .+************************                    
+                          +*********++****************+-.                          .-+****************++*********+                    
+                          .**********-..-+*****************.                    .*****************+-. .**********.                    
+                           +**********+    .-**************.   -+++-    -+-+-   .**************-.    +**********+                     
+                            ************+      .-**********    *****+  -*****    **********+.      -************                      
+                            .*************+.       .+******   .******--******.   +*****+.       .+*************.                      
+                             -***************+.        -+*-   -**************-   -*+-        .+***************-                       
+                              -******************-.           +***************           .-******************-                        
+                               -*********************-.       ****************       .-*********************-                         
+                                .+**********************+.    ****************.   .+***********************.                          
+                                  .+*********************+   .****************-   -*********************+.                            
+                                    .-+******************.   +****************+   .******************+-.                              
+                                         .-**************    ******************    **************+-.                                  
+                                             .-+*********    ******************.   **********-.                                       
+                                                ********+   .******************.   +********.                                         
+                                          .--++*********-    +*****************    .*********++--.                                    
+                                     .-+****************      +**************+      ****************+-.                               
+                                  .+********************-      -************-      -********************+.                            
+                                -************************+      .**********.      -************************-                          
+                             .+***************************+      .********.      +***************************+.                       
+                             *******************************       ******.     .*******************************.                      
+                             .+***************-**************.     -****+     .**************-****************.                       
+                               .+**********+.  ***************.    .****-    .***************  .+***********-                         
+                                 .+*******.    -****-+*********-    ****    -*********+-****+    .********.                           
+                                   .-*****+    .****+ -*********.   ****   .*********- +****.    +*****-.                             
+                                       -+**-    *****  .********-   +**+   -********.  *****    -**+-                                 
+                                                +****    +******+   -**-   +******+    *****                                          
+                                                -****.    -******   .**.   ******-    .****-                                          
+                                                .****+     .*****    **    *****-     +****.                                          
+                                                 *****      *****.   **    *****      *****                                           
+                                                 +****-     +****.   -+   .*****     .*****                                           
+                                                 -******.   -****-   ..   -****-   .+*****-                                           
+                                                 .*******+. .****+        +****.  +*******.                                           
+                                                  *********+.*****        *****.+*********                                            
+                                                  +***************        ***************+                                            
+                                                  -***************.       ***************-                                            
+                                                   ***************.      .***************                                             
+                                                   ***************-      -***************                                             
+                                                    **************+      -**************                                              
+                                                     +*************      +************+                                               
+                                                      -************      ************-                                                
+                                                       .***********      ***********.                                                 
+                                                        .**********.    .**********.                                                  
+                                                         -*********-    .*********-                                                   
+                                                         -*********+    -*********-                                                   
+                                                         -**********    +*********-                                                   
+                                                         -****-.****    ****.-****-                                                   
+                                                         -****-  -**    **-  .****-                                                   
+                                                         -****-   .*.  .+.   -****-                                                   
+                                                         -****-              -****-                                                   
+                                                         -*****              *****-                                                   
+                                                         -*****+            +*****-                                                   
+                                                          +*****+          -******                                                    
+                                                           +*****-        -*****+                                                     
+                                                            +*****-      .*****+                                                      
+                                                             +*****++++++*****+                                                       
+                                                              ****************                                                        
+                                                              .**************.                                                        
+                                                               +************+                                                         
+                                                                ************.                                                         
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+                                                                                                                                      
+
+                                        </pre>
+                    </div>
+                <!-- Info Section: Right side (now includes rusty-portrait and all other content) -->
+                <div class="shop-items">
+                    <div class="hostname section-title">RUSTY'S GENERAL STORE TERMINAL</div>
+                    <div class="separator">------------------------------------------------------------</div>
+                    <div class="paragraph-content">
+                        &gt; Initializing Wrangler-OS … <span class="status-green">[OK]</span><br>
+                        &gt; Deploying Hamsters … <span class="status-green">[RELEASED]</span><br>
+                        &gt; Opening Shop Terminal … <span class="status-green">[BEGIN SHOPPING]</span><br>
+                        <pre class="inventory-pre">
++--------------------------------------------+--------------+--------------+
+| ARTISAN TOOLS                              | RETAIL PRICE | RUSTY PRICE  |
++--------------------------------------------+--------------+--------------+
+| Carpenter's Tools                          |   80 SP      |   60 SP      |
+| Leatherworker's Tools                      |   50 SP      |   38 SP      |
+| Smith's Tools                              |  200 SP      |  150 SP      |
+| Weaver's Tools                             |   10 SP      |    8 SP      |
+| Woodcarver's Tools                         |   10 SP      |    8 SP      |
++--------------------------------------------+--------------+--------------+
+
++--------------------------------------------+--------------+--------------+
+| ITEMS                                      | RETAIL PRICE | RUSTY PRICE  |
++--------------------------------------------+--------------+--------------+
+| Backpack                                   |   20 SP      |   15 SP      |
+| Ball Bearings                              |   10 SP      |    8 SP      |
+| Barrel                                     |   20 SP      |   15 SP      |
+| Basket                                     |    4 SP      |    3 SP      |
+| Bedroll                                    |   10 SP      |    8 SP      |
+| Blanket                                    |    5 SP      |    4 SP      |
+| Bucket                                     |    1 SP      |    1 SP      |
+| Caltrops                                   |   10 SP      |    8 SP      |
+| Case, Crossbow Bolt                        |   10 SP      |    8 SP      |
+| Chain                                      |   50 SP      |   38 SP      |
+| Chest                                      |   50 SP      |   38 SP      |
+| Crowbar                                    |   20 SP      |   15 SP      |
+| Ink Pen                                    |    1 SP      |    1 SP      |
+| Iron Spikes (10)                           |   10 SP      |    8 SP      |
+| Ladder                                     |    1 SP      |    1 SP      |
+| Net                                        |   10 SP      |    8 SP      |
+| Parchment                                  |    1 SP      |    1 SP      |
+| Pole                                       |    1 SP      |    1 SP      |
+| Pot, Iron                                  |   20 SP      |   15 SP      |
+| Pouch                                      |    5 SP      |    4 SP      |
+| Quiver                                     |   10 SP      |    8 SP      |
+| Robe                                       |   10 SP      |    8 SP      |
+| Rope                                       |   10 SP      |    8 SP      |
+| Sack                                       |    1 SP      |    1 SP      |
+| String                                     |    1 SP      |    1 SP      |
+| Tent                                       |   20 SP      |   15 SP      |
+| Torch                                      |    1 SP      |    1 SP      |
+| Waterskin                                  |    2 SP      |    2 SP      |
++--------------------------------------------+--------------+--------------+
+
++--------------------------------------------+--------------+--------------+
+| WEAPONS                                    | RETAIL PRICE | RUSTY PRICE  |
++--------------------------------------------+--------------+--------------+
+| Club                                       |    1 SP      |    1 SP      |
+| Dagger                                     |   20 SP      |   15 SP      |
+| Greatclub                                  |    2 SP      |    2 SP      |
+| Handaxe                                    |   50 SP      |   38 SP      |
+| Javelin                                    |    5 SP      |    4 SP      |
+| Light Hammer                               |   20 SP      |   15 SP      |
+| Mace                                       |   50 SP      |   38 SP      |
+| Quarterstaff                               |    2 SP      |    2 SP      |
+| Sickle                                     |   10 SP      |    8 SP      |
+| Spear                                      |   10 SP      |    8 SP      |
+| Dart                                       |    1 SP      |    1 SP      |
+| Light Crossbow                             |  250 SP      |  188 SP      |
+| Shortbow                                   |  250 SP      |  188 SP      |
+| Sling                                      |    1 SP      |    1 SP      |
+| Battleaxe                                  |  100 SP      |   75 SP      |
+| Flail                                      |  100 SP      |   75 SP      |
+| Glaive                                     |  200 SP      |  150 SP      |
+| Greataxe                                   |  300 SP      |  225 SP      |
+| Greatsword                                 |  500 SP      |  375 SP      |
+| Halberd                                    |  200 SP      |  150 SP      |
+| Lance                                      |  100 SP      |   75 SP      |
+| Longsword                                  |  150 SP      |  113 SP      |
+| Maul                                       |  100 SP      |   75 SP      |
+| Morningstar                                |  150 SP      |  113 SP      |
+| Pike                                       |   50 SP      |   38 SP      |
+| Rapier                                     |  250 SP      |  188 SP      |
+| Scimitar                                   |  250 SP      |  188 SP      |
+| Shortsword                                 |  100 SP      |   75 SP      |
+| Trident                                    |   50 SP      |   38 SP      |
+| Warhammer                                  |  150 SP      |  113 SP      |
+| War Pick                                   |   50 SP      |   38 SP      |
+| Whip                                       |   20 SP      |   15 SP      |
+| Blowgun                                    |  100 SP      |   75 SP      |
+| Hand Crossbow                              |  750 SP      |  563 SP      |
+| Heavy Crossbow                             |  500 SP      |  375 SP      |
+| Longbow                                    |  500 SP      |  375 SP      |
++--------------------------------------------+--------------+--------------+
+
++--------------------------------------------+--------------+--------------+
+| ARMOUR                                     | RETAIL PRICE | RUSTY PRICE  |
++--------------------------------------------+--------------+--------------+
+| Padded Armor                               |   50 SP      |   38 SP      |
+| Leather Armor                              |  100 SP      |   75 SP      |
+| Studded Leather Armor                      |  450 SP      |  338 SP      |
+| Hide Armor                                 |  100 SP      |   75 SP      |
+| Chain Shirt                                |  500 SP      |  375 SP      |
+| Scale Mail                                 |  500 SP      |  375 SP      |
+| Breastplate                                | 4000 SP      | 3000 SP      |
+| Half Plate Armor                           | 7500 SP      | 5625 SP      |
+| Ring Mail                                  |  300 SP      |  225 SP      |
+| Chain Mail                                 |  750 SP      |  563 SP      |
+| Splint Armor                               | 2000 SP      | 1500 SP      |
+| Plate Armor                                |15000 SP      |11250 SP      |
+| Shield                                     |  100 SP      |   75 SP      |
++--------------------------------------------+--------------+--------------+
+                    
+                    <div class="paragraph-content">
+&gt; Saving Shop … <span class="status-red">[OK]</span>
+&gt; Wrangling Hamsters … <span class="status-red">[WRANGLED]</span>
+&gt; Wrangler-OS Shop Terminated … <span class="status-red">[SAFE TRAILS]</span><br>
+                        </pre>
+                        
+                        <div class="discount-note">
+                            > Rusty's Discount: 25% off all retail prices | Custom orders available<br>
+                            > Master craftsman on-site | Repairs accepted | Quality guaranteed
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Prompt Block: Simulated terminal prompt -->
+            <div class="prompt">
+                [RustyWrangler@CORE ~]$ <span class="cursor">&nbsp;</span>
+            </div>
+        </div>
+    </div>
+</body>
+<script>
+// Auto-fit ASCII art inside .shoplogo by scaling it down when needed.
+// If scaling would make it too small, allow horizontal scrolling instead.
+(function() {
+    const container = document.querySelector('.shoplogo');
+    if (!container) return;
+    const pre = container.querySelector('.shoplogo-pre');
+    if (!pre) return;
+
+    function fitArt() {
+        // Reset transform to measure natural width
+        pre.style.transform = 'none';
+        pre.style.display = 'block';
+
+        const containerWidth = container.clientWidth;
+        const artWidth = pre.scrollWidth;
+        // If art fits, no scaling needed
+        if (artWidth <= containerWidth) {
+            pre.style.transform = 'none';
+            container.style.overflowX = 'hidden';
+            // ensure container height matches scaled art
+            container.style.height = pre.scrollHeight + 'px';
+            return;
+        }
+
+        // Compute scale to fit horizontally
+        const scale = containerWidth / artWidth;
+
+        // If scaling would make art very small (less than 55%), prefer scroll
+        if (scale < 0.55) {
+            pre.style.transform = 'none';
+            container.style.overflowX = 'auto';
+            container.style.height = Math.min(pre.scrollHeight, window.innerHeight * 0.9) + 'px';
+            return;
+        }
+
+        // Apply transform scale
+        pre.style.transformOrigin = 'left top';
+        pre.style.transform = 'scale(' + scale + ')';
+        container.style.overflowX = 'hidden';
+        // Adjust container height to match scaled art height
+        container.style.height = Math.ceil(pre.scrollHeight * scale) + 'px';
+    }
+
+    // Debounced resize handler
+    let t = null;
+    function onResize() {
+        clearTimeout(t);
+        t = setTimeout(fitArt, 120);
+    }
+
+    window.addEventListener('resize', onResize);
+    document.addEventListener('DOMContentLoaded', fitArt);
+    // Try to run immediately in case DOMContentLoaded already fired
+    fitArt();
+})();
+</script>
+</html>
